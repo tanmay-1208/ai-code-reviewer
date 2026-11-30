@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { buildTrend, toSvgPoints } from "@/lib/trend";
 import ComparisonBanner from "@/components/ComparisonBanner";
+import ReviewActions from "@/components/ReviewActions";
 
 interface ReviewIssue {
   severity: "critical" | "warning" | "suggestion";
@@ -418,6 +419,8 @@ export default function Home() {
                   <p className="text-sm text-slate-400">No issues found. Nice work!</p>
                 )}
               </div>
+
+              <ReviewActions key={review.id} review={review} />
             </section>
           )}
         </div>
