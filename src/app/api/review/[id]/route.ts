@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: { id: string } };
 
-// GET /api/review/:id - one saved review, only if it belongs to this visitor.
+// GET /api/review/:id - one saved review (with its code, for the code viewer),
+// only if it belongs to this visitor.
 export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     const ownerId = getOwnerId(req);
@@ -28,6 +29,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
           issues: true,
           score: true,
           createdAt: true,
+          rawCode: true,
         },
       })
     );

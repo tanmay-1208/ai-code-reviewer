@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { buildTrend, toSvgPoints } from "@/lib/trend";
 import ComparisonBanner from "@/components/ComparisonBanner";
 import ReviewActions from "@/components/ReviewActions";
+import CodeViewer from "@/components/CodeViewer";
 
 interface ReviewIssue {
   severity: "critical" | "warning" | "suggestion";
@@ -23,6 +24,7 @@ interface Review {
   issues: ReviewIssue[];
   score: number;
   createdAt: string;
+  rawCode?: string;
 }
 
 interface HistoryItem {
@@ -419,6 +421,8 @@ export default function Home() {
                   <p className="text-sm text-slate-400">No issues found. Nice work!</p>
                 )}
               </div>
+
+              {review.rawCode && <CodeViewer code={review.rawCode} issues={review.issues} />}
 
               <ReviewActions key={review.id} review={review} />
             </section>

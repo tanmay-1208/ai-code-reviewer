@@ -180,12 +180,12 @@ describe("GET and DELETE /api/review/[id]", () => {
     expect(db.findFirst.mock.calls[0][0].where).toEqual({ id: "abc", ownerId: OTHER });
   });
 
-  it("GET returns the review for its owner without the raw code", async () => {
+  it("GET returns the review for its owner, including the code for the viewer", async () => {
     db.findFirst.mockResolvedValue({ id: "abc", score: 80 });
     const res = await oneGET(req("/api/review/abc", { owner: OWNER }), ctx);
     expect(res.status).toBe(200);
     expect((await res.json()).review.id).toBe("abc");
-    expect(db.findFirst.mock.calls[0][0].select.rawCode).toBeUndefined();
+    expect(db.findFirst.mock.calls[0][0].select.rawCode).toBe(true);
   });
 
   it("DELETE removes only the owner's review", async () => {
