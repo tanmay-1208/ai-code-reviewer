@@ -2,8 +2,7 @@
 // reported issues are fixed. Called on demand from POST /api/review/[id]/fix.
 // The parsing and prompt helpers are pure so they can be unit tested.
 
-const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = "openai/gpt-oss-120b";
+import { completeWithFallback } from "./llm";
 
 // The fixed code is about as long as the original, and the Groq free tier
 // allows roughly 8000 tokens per minute (input plus output). Keep it small.
@@ -76,30 +75,9 @@ export async function generateFix(
   issues: FixIssue[],
   language?: string | null
 ): Promise<FixResult> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not set. Add it to your .env file.");
-  }
-
-  const response = await fetch(GROQ_API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: GROQ_MODEL,
-      max_tokens: 4000,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: FIX_SYSTEM_PROMPT },
-        { role: "user", content: buildFixPrompt(code, issues, language) },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Groq API error (${response.status}): ${errText}`);
-  }
-
-  const data = await response.json();
-  return parseFixResponse(data?.choices?.[0]?.message?.content ?? "{}");
+  const { value } = await completeWithFallback<FixResult>(
+    { system: FIX_SYSTEM_PROMPT, user: buildFixPrompt(code, issues, language), maxTokens: 4000 },
+    parseFixResponse
+  );
+  return value;
 }

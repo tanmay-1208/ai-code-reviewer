@@ -1,12 +1,12 @@
 // Groq (console.groq.com) integration. Groq exposes an OpenAI-compatible
 // chat completions endpoint on their fast LPU hardware, so we call it
 // directly with fetch rather than pulling in an SDK.
+//
+// The request itself lives in llm.ts, which tries openai/gpt-oss-120b first and
+// falls back to openai/gpt-oss-20b when the main model is rate limited, busy
+// or returns unusable JSON.
 
-const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-// llama-3.3-70b-versatile was deprecated by Groq on 08/16/26.
-// openai/gpt-oss-120b is the recommended replacement — strong general quality.
-// openai/gpt-oss-20b is a smaller/faster alternative if you hit rate limits.
-const GROQ_MODEL = "openai/gpt-oss-120b";
+import { completeWithFallback } from "./llm";
 
 export interface ReviewIssue {
   severity: "critical" | "warning" | "suggestion";
@@ -97,42 +97,15 @@ export async function reviewCode(
     .filter(Boolean)
     .join("\n\n");
 
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not set. Add it to your .env file.");
-  }
-
-  const response = await fetch(GROQ_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: GROQ_MODEL,
-      max_tokens: 4000,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Groq API error (${response.status}): ${errText}`);
-  }
-
-  const data = await response.json();
-  const raw: string = data?.choices?.[0]?.message?.content ?? "{}";
-
-  const cleaned = cleanJsonResponse(raw);
-
-  try {
-    const parsed = JSON.parse(cleaned) as ReviewResult;
-    return parsed;
-  } catch (err) {
-    throw new Error("Failed to parse AI review response as JSON: " + (err as Error).message);
-  }
+  const { value } = await completeWithFallback<ReviewResult>(
+    { system: SYSTEM_PROMPT, user: userPrompt, maxTokens: 4000 },
+    (raw) => {
+      try {
+        return JSON.parse(cleanJsonResponse(raw)) as ReviewResult;
+      } catch (err) {
+        throw new Error("Failed to parse AI review response as JSON: " + (err as Error).message);
+      }
+    }
+  );
+  return value;
 }
